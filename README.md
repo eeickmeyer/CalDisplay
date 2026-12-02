@@ -8,7 +8,7 @@ It runs in two modes:
 - **Windowed mode** for setup, configuration, and testing
 - **Full-screen kiosk mode** for dedicated display installations
 
-Both modes support multiple calendar views and the Weather tab with full customization of which views to display and in what order.
+Both modes support multiple calendar views and the Weather tab, with full customization of which views to display and in what order. An optional Weather Alerts tab appears when an advisory or warning is active.
 
 **Use Cases:**
 - Family calendar dashboards in shared spaces
@@ -21,8 +21,9 @@ Both modes support multiple calendar views and the Weather tab with full customi
 
 ## Features
 
-- Day, Week, Month, and Two-Month views
+- Day, Week, Two-Week, Month, and Two-Month views
 - Weather tab
+- Optional Weather Alerts tab for active advisories and warnings
 - Shared calendar feed support via ICS/webcal URLs
 - Direct local `.ics` file import by path or `file://` URL
 - Multiple feed entries with optional custom calendar names

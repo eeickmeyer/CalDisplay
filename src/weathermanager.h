@@ -33,6 +33,7 @@ class WeatherManager : public QObject {
     Q_PROPERTY(int     temperatureUnit      READ temperatureUnit      WRITE setTemperatureUnit      NOTIFY temperatureUnitChanged)
     Q_PROPERTY(bool    autoRefreshEnabled   READ autoRefreshEnabled   WRITE setAutoRefreshEnabled   NOTIFY autoRefreshEnabledChanged)
     Q_PROPERTY(int     refreshIntervalMinutes READ refreshIntervalMinutes WRITE setRefreshIntervalMinutes NOTIFY refreshIntervalMinutesChanged)
+    Q_PROPERTY(bool    alertsTabEnabled     READ alertsTabEnabled     WRITE setAlertsTabEnabled     NOTIFY alertsTabEnabledChanged)
     Q_PROPERTY(bool    busy                 READ busy                                               NOTIFY busyChanged)
     Q_PROPERTY(QString statusMessage        READ statusMessage                                      NOTIFY statusMessageChanged)
     Q_PROPERTY(bool    configured           READ configured                                         NOTIFY configuredChanged)
@@ -69,6 +70,8 @@ public:
     void    setAutoRefreshEnabled(bool);
     int     refreshIntervalMinutes() const;
     void    setRefreshIntervalMinutes(int);
+    bool    alertsTabEnabled()      const;
+    void    setAlertsTabEnabled(bool);
     bool    busy()                  const;
     QString statusMessage()         const;
     bool    configured()            const;
@@ -94,6 +97,7 @@ signals:
     void temperatureUnitChanged();
     void autoRefreshEnabledChanged();
     void refreshIntervalMinutesChanged();
+    void alertsTabEnabledChanged();
     void busyChanged();
     void statusMessageChanged();
     void configuredChanged();
@@ -113,6 +117,7 @@ private:
     int     m_temperatureUnit        = Celsius;
     bool    m_autoRefreshEnabled     = true;
     int     m_refreshIntervalMinutes = 30;
+    bool    m_alertsTabEnabled       = true;
 
     // ── Runtime state ─────────────────────────────────────────────────────────
     bool    m_busy         = false;

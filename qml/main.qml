@@ -58,7 +58,7 @@ Window {
     readonly property string clockTimePattern: use12HourClock ? "h:mm:ss AP" : "HH:mm:ss"
 
     // ── View cycling ──────────────────────────────────────────────
-    property int  currentView:   0      // stack index: 0=Day, 1=Week, 2=Month, 3=Two Months, 4=Weather
+    property int  currentView:   0      // stack index: 0=Day, 1=Week, 2=Two Weeks, 3=Month, 4=Two Months, 5=Weather
     readonly property int  viewCycleSecs: feedManager.viewCycleSecs
     readonly property bool autoCycle: feedManager.autoCycleEnabled
     property real cycleProgress: 0.0
@@ -66,9 +66,10 @@ Window {
     readonly property var allViewDefs: [
         { key: "day", label: "Day", index: 0 },
         { key: "week", label: "Week", index: 1 },
-        { key: "month", label: "Month", index: 2 },
-        { key: "twomonths", label: "Two Months", index: 3 },
-        { key: "weather", label: "Weather", index: 4 }
+        { key: "twoweeks", label: "Two Weeks", index: 2 },
+        { key: "month", label: "Month", index: 3 },
+        { key: "twomonths", label: "Two Months", index: 4 },
+        { key: "weather", label: "Weather", index: 5 }
     ]
     readonly property var visibleViewKeys: root.parseVisibleViews(feedManager.visibleViews)
     readonly property var activeViews: {
@@ -78,6 +79,8 @@ Window {
             if (def)
                 filtered.push(def)
         }
+        if (weatherManager.alertsTabEnabled && weatherManager.weatherAlerts.length > 0)
+            filtered.push({ key: "alerts", label: "Weather Alerts", index: 6 })
         return filtered
     }
     readonly property var calendarLegend: {
@@ -172,7 +175,7 @@ Window {
     }
 
     function parseVisibleViews(raw) {
-        var allowed = ["day", "week", "month", "twomonths", "weather"]
+        var allowed = ["day", "week", "twoweeks", "month", "twomonths", "weather"]
         var keys = []
         var input = (raw || "").split(",")
         for (var i = 0; i < input.length; i++) {
@@ -516,6 +519,17 @@ Window {
         return out
     }
 
+    function twoWeekDays() {
+        var out = root.weekDays()
+        var nextDay = new Date(out[6])
+        nextDay.setDate(nextDay.getDate() + 1)
+        for (var i = 0; i < 7; i++) {
+            out.push(new Date(nextDay))
+            nextDay.setDate(nextDay.getDate() + 1)
+        }
+        return out
+    }
+
     function monthInfo(monthOffset) {
         var today = new Date(root.currentDate)
         var first = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1)
@@ -604,6 +618,7 @@ Window {
 
     onSetupOpenChanged: { if (setupOpen) populateFeedList(); else { viewCycleTimer.restart(); startCycle() } }
     onVisibleViewKeysChanged: root.ensureCurrentViewEnabled()
+    onActiveViewsChanged: root.ensureCurrentViewEnabled()
     onCurrentViewChanged: {
         if (currentView === 0) {
             Qt.callLater(scrollDayTimelineToNow)
@@ -1401,6 +1416,90 @@ Window {
                 }
             }
 
+            // ── Two-week view ─────────────────────────────────────
+            Rectangle {
+                id: twoWeekViewPanel
+                color: root.ncPanel; radius: 16
+                border.width: 1; border.color: root.ncBorder; clip: true
+
+                property var days: root.twoWeekDays()
+
+                ColumnLayout {
+                    anchors.fill: parent; anchors.margins: 12; spacing: 8
+                    Text {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: Qt.formatDate(twoWeekViewPanel.days[0], "MMM d") +
+                              " – " + Qt.formatDate(twoWeekViewPanel.days[13], "MMM d, yyyy")
+                        color: root.ncText; font.pixelSize: 22; font.bold: true
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 4
+                        Repeater {
+                            model: root.weekdayNames
+                            delegate: Text {
+                                Layout.fillWidth: true; text: modelData
+                                color: root.ncSubtleText; font.pixelSize: 13; font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+                        }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true; Layout.fillHeight: true
+                        columns: 7; rowSpacing: 6; columnSpacing: 6
+                        Repeater {
+                            model: twoWeekViewPanel.days
+                            delegate: Rectangle {
+                                Layout.fillWidth: true; Layout.fillHeight: true
+                                radius: 6; clip: true
+                                property var cellDate: modelData
+                                property bool isToday: root.isSameDate(cellDate, root.currentDate)
+                                property var dayEvents: root.eventsForDay(cellDate)
+                                color: isToday ? root.ncPrimaryStrong : root.ncPanelAlt
+                                border.width: isToday ? 1 : 0; border.color: root.ncAccent
+
+                                ColumnLayout {
+                                    anchors.fill: parent; anchors.margins: 5; spacing: 3
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: Qt.formatDate(cellDate, "MMM d")
+                                        color: isToday ? root.ncText : root.ncMutedText
+                                        font.pixelSize: 14; font.bold: isToday
+                                        horizontalAlignment: Text.AlignHCenter
+                                    }
+                                    Repeater {
+                                        model: dayEvents.slice(0, 4)
+                                        delegate: Rectangle {
+                                            Layout.fillWidth: true; height: 20; radius: 3; clip: true
+                                            color: "#1a344a"
+                                            opacity: root.isTentativeEvent(modelData) ? 0.65 : 1.0
+                                            border.width: root.isTentativeEvent(modelData) ? 1 : 0
+                                            border.color: root.isTentativeEvent(modelData) ? "#fbbf24" : "transparent"
+                                            Row {
+                                                anchors.fill: parent; spacing: 0
+                                                Rectangle { width: 4; height: parent.height; color: modelData.color }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    leftPadding: 3
+                                                    text: (root.isTentativeEvent(modelData) ? "! " : "") + root.monthChipText(modelData)
+                                                    font.pixelSize: root.compactMonthChipTextSize; color: root.ncMutedText
+                                                    elide: Text.ElideRight; width: parent.width - 5
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        visible: dayEvents.length > 4
+                                        text: "+" + (dayEvents.length - 4) + " more"
+                                        color: root.ncSubtleText; font.pixelSize: 10
+                                    }
+                                    Item { Layout.fillHeight: true }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ── Month view ────────────────────────────────────────
             Rectangle {
                 id: monthViewPanel
@@ -1586,7 +1685,7 @@ Window {
                 }
             }
 
-        // ── Weather view (index 4) ────────────────────────────────
+        // ── Weather view (index 5) ────────────────────────────────
         Rectangle {
             color: root.ncPanel; radius: 16
             border.width: 1; border.color: root.ncBorder; clip: true
@@ -1898,6 +1997,59 @@ Window {
             }
         }
 
+        // Weather alerts: full text
+        Rectangle {
+            color: root.ncPanel; radius: 16
+            border.width: 1; border.color: root.ncBorder; clip: true
+
+            Flickable {
+                anchors.fill: parent; anchors.margins: 16
+                contentWidth: width
+                contentHeight: alertsColumn.implicitHeight
+                clip: true
+                ScrollBar.vertical: ScrollBar {}
+
+                ColumnLayout {
+                    id: alertsColumn
+                    width: parent.width
+                    spacing: 18
+
+                    Repeater {
+                        model: weatherManager.weatherAlerts
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text {
+                                text: modelData.event
+                                color: root.ncText; font.pixelSize: 26; font.bold: true
+                                wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                            Text {
+                                visible: !!modelData.headline
+                                text: modelData.headline || ""
+                                color: root.ncMutedText; font.pixelSize: 18
+                                wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                            Text {
+                                text: modelData.description || ""
+                                color: root.ncText; font.pixelSize: 17
+                                wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                            Text {
+                                visible: !!modelData.instruction
+                                text: modelData.instruction || ""
+                                color: root.ncText; font.pixelSize: 17; font.bold: true
+                                wrapMode: Text.WordWrap; Layout.fillWidth: true
+                            }
+                            Rectangle {
+                                visible: index < weatherManager.weatherAlerts.length - 1
+                                Layout.fillWidth: true; height: 1; color: root.ncBorder
+                            }
+                        }
+                    }
+                }
+            }
+        }
         }
         } // Item wrapper for StackLayout
 
@@ -2370,6 +2522,22 @@ Window {
                                     onActivated: { weatherManager.temperatureUnit = currentIndex; weatherManager.saveSettings() }
                                 }
                                 Item { Layout.fillWidth: true }
+                            }
+
+                            CheckBox {
+                                text: "Show weather alerts tab when an advisory or warning is active"
+                                checked: weatherManager.alertsTabEnabled
+                                onToggled: {
+                                    weatherManager.alertsTabEnabled = checked
+                                    weatherManager.saveSettings()
+                                    root.ensureCurrentViewEnabled()
+                                }
+                                contentItem: Text {
+                                    text: parent.text
+                                    color: root.ncText
+                                    leftPadding: parent.indicator.width + parent.spacing
+                                    verticalAlignment: Text.AlignVCenter
+                                }
                             }
 
                             RowLayout {

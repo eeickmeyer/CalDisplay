@@ -405,6 +405,14 @@ void WeatherManager::setTemperatureUnit(int v) {
         buildWeatherData(); // reformat without re-fetching
 }
 
+bool WeatherManager::alertsTabEnabled() const { return m_alertsTabEnabled; }
+
+void WeatherManager::setAlertsTabEnabled(bool v) {
+    if (m_alertsTabEnabled == v) return;
+    m_alertsTabEnabled = v;
+    emit alertsTabEnabledChanged();
+}
+
 void WeatherManager::setAutoRefreshEnabled(bool v) {
     if (m_autoRefreshEnabled == v) return;
     m_autoRefreshEnabled = v;
@@ -461,6 +469,7 @@ void WeatherManager::saveSettings() {
     s.setValue(QStringLiteral("TemperatureUnit"),        m_temperatureUnit);
     s.setValue(QStringLiteral("AutoRefreshEnabled"),     m_autoRefreshEnabled);
     s.setValue(QStringLiteral("RefreshIntervalMinutes"), m_refreshIntervalMinutes);
+    s.setValue(QStringLiteral("AlertsTabEnabled"),       m_alertsTabEnabled);
     s.endGroup();
     s.sync();
 }
@@ -479,6 +488,7 @@ void WeatherManager::loadSettings() {
     m_temperatureUnit        = s.value(QStringLiteral("TemperatureUnit"), Celsius).toInt();
     m_autoRefreshEnabled     = s.value(QStringLiteral("AutoRefreshEnabled"), true).toBool();
     m_refreshIntervalMinutes = s.value(QStringLiteral("RefreshIntervalMinutes"), 30).toInt();
+    m_alertsTabEnabled       = s.value(QStringLiteral("AlertsTabEnabled"), true).toBool();
     s.endGroup();
     updateAutoRefreshTimer();
 }
@@ -1280,6 +1290,7 @@ void WeatherManager::parseNOAAAlerts(const QByteArray& data) {
         alert[QStringLiteral("event")]       = js(props, QStringLiteral("event"));
         alert[QStringLiteral("headline")]    = js(props, QStringLiteral("headline"));
         alert[QStringLiteral("description")] = js(props, QStringLiteral("description"));
+        alert[QStringLiteral("instruction")] = js(props, QStringLiteral("instruction"));
         alert[QStringLiteral("severity")]    = severity;
         alert[QStringLiteral("expires")]     = expiresStr;
         alert[QStringLiteral("iconPath")]    = iconPath;

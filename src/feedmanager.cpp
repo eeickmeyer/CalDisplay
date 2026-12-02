@@ -637,6 +637,7 @@ QString normalizeVisibleViews(const QString& raw) {
     static const QStringList allowed = {
         QStringLiteral("day"),
         QStringLiteral("week"),
+        QStringLiteral("twoweeks"),
         QStringLiteral("month"),
         QStringLiteral("twomonths"),
         QStringLiteral("weather")
@@ -826,6 +827,7 @@ void FeedManager::saveSettings() {
     settings.setValue("readonly/sundayFirst", m_sundayFirst);
     settings.setValue("readonly/displayName", m_displayName);
     settings.setValue("readonly/visibleViews", m_visibleViews);
+    settings.setValue("readonly/visibleViewsVersion", 1);
     settings.setValue("readonly/viewCycleSecs", m_viewCycleSecs);
     settings.setValue("readonly/autoCycleEnabled", m_autoCycleEnabled);
     settings.sync();
@@ -1111,8 +1113,20 @@ void FeedManager::loadSettings() {
     m_timeFormatPreference = std::clamp(settings.value("readonly/timeFormatPreference", 0).toInt(), 0, 2);
     m_sundayFirst = settings.value("readonly/sundayFirst", false).toBool();
     m_displayName = settings.value("readonly/displayName", QStringLiteral("Family Calendar")).toString().trimmed();
-    m_visibleViews = normalizeVisibleViews(
-        settings.value("readonly/visibleViews", QStringLiteral("day,week,month,twomonths,weather")).toString());
+    QString visibleViews = settings.value(
+        "readonly/visibleViews", QStringLiteral("day,week,twoweeks,month,twomonths,weather")).toString();
+    if (settings.value("readonly/visibleViewsVersion", 0).toInt() < 1) {
+        QStringList viewKeys = visibleViews.split(',', Qt::SkipEmptyParts);
+        if (!viewKeys.isEmpty() && !viewKeys.contains(QStringLiteral("twoweeks"))) {
+            const int weekIndex = viewKeys.indexOf(QStringLiteral("week"));
+            viewKeys.insert(weekIndex >= 0 ? weekIndex + 1 : viewKeys.size(), QStringLiteral("twoweeks"));
+            visibleViews = viewKeys.join(',');
+        }
+        settings.setValue("readonly/visibleViews", visibleViews);
+        settings.setValue("readonly/visibleViewsVersion", 1);
+        settings.sync();
+    }
+    m_visibleViews = normalizeVisibleViews(visibleViews);
     m_viewCycleSecs = std::clamp(settings.value("readonly/viewCycleSecs", 20).toInt(), 5, 300);
     m_autoCycleEnabled = settings.value("readonly/autoCycleEnabled", true).toBool();
     if (m_displayName.isEmpty()) {
